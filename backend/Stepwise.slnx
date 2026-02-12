@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Stepwise.API/Stepwise.API.csproj" />
+  <Project Path="Stepwise.LlmAdapter/Stepwise.LlmAdapter.csproj" />
+</Solution>

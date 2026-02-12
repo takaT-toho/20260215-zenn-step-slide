@@ -1,0 +1,78 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Stepwise.API/Dockerfile
+    ports:
+      - "5000:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Host=db;Database=Stepwise;Username=postgres;Password=${DB_PASSWORD:-password}
+      - Storage__Provider=Local
+      - Storage__LocalBasePath=/app/slides
+      - Llm__Provider=${LLM_PROVIDER:-NoLlm}
+      - Llm__GoogleGemini__ApiKey=${GEMINI_API_KEY:-}
+      - Llm__GoogleGemini__Model=${GEMINI_MODEL:-gemini-pro}
+      - Llm__GoogleGemini__UseVertexAI=${GEMINI_USE_VERTEX_AI:-false}
+      - Llm__OpenAI__ApiKey=${OPENAI_API_KEY:-}
+      - Llm__OpenAI__Model=${OPENAI_MODEL:-gpt-4o}
+      - Llm__AzureOpenAI__ApiKey=${AOAI_API_KEY:-}
+      - Llm__AzureOpenAI__Endpoint=${AOAI_ENDPOINT:-}
+      - Llm__AzureOpenAI__DeploymentName=${AOAI_DEPLOYMENT:-gpt-4o}
+      - Llm__AzureOpenAI__ApiVersion=${AOAI_API_VERSION:-2024-08-01-preview}
+    volumes:
+      - slides_data:/app/slides
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - stepwise-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - stepwise-net
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:80/"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+
+  db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=${DB_PASSWORD:-password}
+      - POSTGRES_DB=Stepwise
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - stepwise-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  stepwise-net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  slides_data:

@@ -1,0 +1,6 @@
+@Stepwise.API_HostAddress = http://localhost:5215
+
+GET {{Stepwise.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
